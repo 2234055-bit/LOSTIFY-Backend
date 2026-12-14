@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 using WebApplication1.Data;
 using WebApplication1.Models;
 
@@ -26,6 +27,9 @@ public class PublicacionesController : ControllerBase
         public string Ubicacion { get; set; } = string.Empty;
         public DateTimeOffset FechaSuceso { get; set; }
         public string ImagenUrl { get; set; } = string.Empty;
+
+        [JsonIgnore]
+        public int? UsuarioId { get; set; }
     }
 
     // Consultar todas las publicaciones
