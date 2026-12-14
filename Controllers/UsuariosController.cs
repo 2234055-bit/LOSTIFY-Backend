@@ -70,6 +70,12 @@ public class UsuariosController : ControllerBase
             });
         }
 
+        string? errorContrasena = ValidarContrasena(request.Password);
+        if (errorContrasena != null)
+        {
+            return BadRequest(new { mensaje = errorContrasena });
+        }
+
         string correo = request.Correo.Trim().ToLowerInvariant();
 
         bool existe = await _context.Usuarios
@@ -173,6 +179,42 @@ public class UsuariosController : ControllerBase
         });
     }
 
+    [Authorize]
+    [HttpGet("perfil")]
+    public async Task<IActionResult> ObtenerPerfil()
+    {
+        string? idUsuario = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+        if (!int.TryParse(idUsuario, out int usuarioId))
+        {
+            return Unauthorized(new
+            {
+                mensaje = "No se pudo identificar al usuario autenticado."
+            });
+        }
+
+        var usuario = await _context.Usuarios
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == usuarioId && u.Activo);
+
+        if (usuario == null)
+        {
+            return NotFound(new
+            {
+                mensaje = "El usuario no existe o está inactivo."
+            });
+        }
+
+        return Ok(new
+        {
+            usuario.Id,
+            usuario.Nombre,
+            usuario.Correo,
+            usuario.Telefono
+        });
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
@@ -254,5 +296,75 @@ public class UsuariosController : ControllerBase
                 usuario.Rol
             }
         });
+    }
+
+    private static string? ValidarContrasena(string password)
+    {
+        string[] contrasenasComunes =
+        {
+            "password",
+            "contraseña",
+            "contrasena",
+            "qwerty",
+            "admin",
+            "welcome",
+            "123456",
+            "12345678",
+            "abc123"
+        };
+
+        if (contrasenasComunes.Contains(password, StringComparer.OrdinalIgnoreCase))
+        {
+            return "La contraseña es demasiado común. Elige una diferente.";
+        }
+
+        if (password.All(caracter => caracter == password[0]))
+        {
+            return "La contraseña no puede estar formada por un único carácter repetido.";
+        }
+
+        if (ContieneSecuenciaNumerica(password))
+        {
+            return "La contraseña no puede contener secuencias numéricas consecutivas de 4 o más dígitos.";
+        }
+
+        if (password.Length < 8)
+        {
+            return "La contraseña debe tener al menos 8 caracteres.";
+        }
+
+        return null;
+    }
+
+    private static bool ContieneSecuenciaNumerica(string password)
+    {
+        for (int inicio = 0; inicio <= password.Length - 4; inicio++)
+        {
+            int direccion = password[inicio + 1] - password[inicio];
+            if ((direccion != 1 && direccion != -1) ||
+                !char.IsAsciiDigit(password[inicio]) ||
+                !char.IsAsciiDigit(password[inicio + 1]))
+            {
+                continue;
+            }
+
+            bool secuencia = true;
+            for (int desplazamiento = 2; desplazamiento < 4; desplazamiento++)
+            {
+                if (!char.IsAsciiDigit(password[inicio + desplazamiento]) ||
+                    password[inicio + desplazamiento] - password[inicio + desplazamiento - 1] != direccion)
+                {
+                    secuencia = false;
+                    break;
+                }
+            }
+
+            if (secuencia)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -8,6 +8,22 @@ using WebApplication1.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var configuredOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? Array.Empty<string>();
+
+var allowedOrigins = configuredOrigins
+    .Append("http://localhost:5173")
+    .Append("http://127.0.0.1:5173")
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+builder.Services.AddCors(options =>
+    options.AddPolicy("LostifyWeb", policy =>
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()));
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -81,6 +97,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("LostifyWeb");
 
 app.UseAuthentication();
 app.UseAuthorization();
